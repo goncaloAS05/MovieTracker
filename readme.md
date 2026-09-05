@@ -46,5 +46,5 @@ It's still a work in progress, so it's a very basic setup.
 ## Next steps / ideas to extend it
 
 - Add real auth (currently a single hardcoded `DEFAULT_USER_ID`)
-- Add pagination once your list grows
-- Chart genre/rating trends with Chart.js on the dashboard
+- Add pagination once list grows
+- Chart genre/rating trends on the dashboard
