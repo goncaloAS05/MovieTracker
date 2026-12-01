@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import progress_fields %}
+{% block content %}
+    <a href="/" class="btn btn-secondary btn-sm back-link" data-back><span aria-hidden="true">←</span> Back</a>
+
+    <div class="details">
+        {% if d.poster_url %}
+            <img class="details-poster" src="{{ d.poster_url }}" alt="{{ d.name }}">
+        {% endif %}
+
+        <div class="details-body">
+            <h1>{{ d.name }} {% if d.release_year %}<span class="details-year">({{ d.release_year }})</span>{% endif %}</h1>
+            {% if d.tagline %}<p class="details-tagline">{{ d.tagline }}</p>{% endif %}
+
+            <div class="details-facts">
+                <span>{{ d.type.title() }}</span>
+                {% if d.type == "movie" and d.runtime %}
+                    <span>{{ d.runtime // 60 }}h {{ d.runtime % 60 }}m</span>
+                {% elif d.number_of_seasons %}
+                    <span>{{ d.number_of_seasons }} season{{ "s" if d.number_of_seasons != 1 }} · {{ d.number_of_episodes }} episodes</span>
+                {% endif %}
+                {% if d.vote_average %}
+                    <span class="details-rating">★ {{ "%.1f"|format(d.vote_average) }}/10
+                        <small>({{ d.vote_count }} votes on TMDB)</small></span>
+                {% endif %}
+            </div>
+
+            {% if d.genres %}
+                <div class="genre-tags">
+                    {% for g in d.genres %}<span class="genre-tag">{{ g }}</span>{% endfor %}
+                </div>
+            {% endif %}
+
+            <h2>Synopsis</h2>
+            <p>{{ d.overview or "No synopsis available." }}</p>
+
+            <div class="details-mine">
+            {% if in_list %}
+                <h2>Your progress</h2>
+                <form class="inline progress-form" action="/watch-status/{{ in_list.watch_id }}/update/details" method="post">
+                    {{ progress_fields("d", in_list.status, d.type == "series", in_list.season_episode_counts_json,
+                                       in_list.season_progress, in_list.episode_progress) }}
+                    <span class="rating-field"><label for="rating-d">★</label> <input id="rating-d" type="number" name="rating" min="1" max="5" value="{{ in_list.rating or '' }}" class="num-sm"></span>
+                    <label for="fav-d" class="fav-label">
+                        <input id="fav-d" type="checkbox" name="favourite" {% if in_list.is_favourite %}checked{% endif %}>
+                        Favourite
+                    </label>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </form>
+                <form class="inline" action="/watch-status/{{ in_list.watch_id }}/delete/home" method="post">
+                    <button type="submit" class="btn btn-danger">Remove from list</button>
+                </form>
+            {% else %}
+                <h2>Add to your list</h2>
+                <form class="inline progress-form" action="/add" method="post">
+                    <input type="hidden" name="tmdb_id" value="{{ d.tmdb_id }}">
+                    <input type="hidden" name="name" value="{{ d.name }}">
+                    <input type="hidden" name="type" value="{{ d.type }}">
+                    <input type="hidden" name="genre" value="{{ d.genres|join(', ') }}">
+                    <input type="hidden" name="release_year" value="{{ d.release_year or '' }}">
+                    <input type="hidden" name="poster_url" value="{{ d.poster_url or '' }}">
+                    {{ progress_fields("d", "want_to_watch", d.type == "series", seasons_json, hide_until_progress=True) }}
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+            {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if d.cast %}
+        <h2>Cast</h2>
+        <div class="cast-grid">
+            {% for c in d.cast %}
+                <div class="cast-card">
+                    {% if c.profile_url %}
+                        <img src="{{ c.profile_url }}" alt="{{ c.name }}" loading="lazy">
+                    {% else %}
+                        <div class="cast-placeholder">?</div>
+                    {% endif %}
+                    <strong>{{ c.name }}</strong>
+                    {% if c.character %}<span>{{ c.character }}</span>{% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}

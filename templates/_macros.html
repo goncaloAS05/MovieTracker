@@ -1,0 +1,84 @@
+{#
+  Shared pieces used by the list, search, details and dashboard pages.
+  Behaviour (instant filtering, status <-> episode sync) lives in /static/app.js.
+#}
+
+{# Status + season/episode pickers.
+   - seasons_json: '{"1": 10, "2": 8}' when known; empty/'{}' otherwise.
+   - lazy_url: for search results, where season data is fetched only when needed.
+   - hide_until_progress: only show season/episode once status isn't "want to watch". #}
+{% macro progress_fields(id, status, is_series, seasons_json="{}", season_progress=None, episode_progress=None, lazy_url=None, hide_until_progress=False) %}
+    <select name="status" class="status-select" aria-label="Status">
+        <option value="want_to_watch" {% if status == "want_to_watch" %}selected{% endif %}>Want to watch</option>
+        <option value="watching" {% if status == "watching" %}selected{% endif %}>Watching</option>
+        <option value="watched" {% if status == "watched" %}selected{% endif %}>Watched</option>
+    </select>
+    {% if is_series %}
+        {% if lazy_url or (seasons_json and seasons_json != "{}") %}
+            <span class="progress-fields" {% if hide_until_progress and status == "want_to_watch" %}hidden{% endif %}
+                  {% if hide_until_progress %}data-hide-until-progress{% endif %}>
+                <label for="season-{{ id }}">S</label>
+                <select id="season-{{ id }}" name="season" class="season-select"
+                        data-episodes='{{ seasons_json if not lazy_url else "" }}'
+                        {% if lazy_url %}data-lazy="{{ lazy_url }}"{% endif %}
+                        data-current="{{ season_progress or '' }}">
+                    <option value="">—</option>
+                </select>
+                <label for="ep-{{ id }}">Ep</label>
+                <select id="ep-{{ id }}" name="episode" class="episode-select" data-current="{{ episode_progress or '' }}">
+                    <option value="">—</option>
+                </select>
+            </span>
+        {% else %}
+            {# No season data stored for this title (added before that feature) #}
+            <span class="progress-fields">
+                <label for="season-{{ id }}">S</label>
+                <input id="season-{{ id }}" type="number" name="season" min="1" value="{{ season_progress or '' }}" class="num-sm">
+                <label for="ep-{{ id }}">Ep</label>
+                <input id="ep-{{ id }}" type="number" name="episode" min="0" value="{{ episode_progress or '' }}" class="num-sm">
+            </span>
+        {% endif %}
+    {% endif %}
+{% endmacro %}
+
+
+{# Movies/Series + genre filter buttons. They filter the cards inside the
+   surrounding .filter-scope in the browser, with no page reload.
+   type_param/genre_param: URL query names, so a reload keeps the filter. #}
+{% macro filter_bars(genres, type_param="type", genre_param="genre") %}
+    <div class="filter-bar">
+        <div class="segmented" role="group" aria-label="Media type" data-type-param="{{ type_param }}">
+            <button type="button" data-filter-type="all">All</button>
+            <button type="button" data-filter-type="movie">Movies</button>
+            <button type="button" data-filter-type="series">Series</button>
+        </div>
+
+        {% if genres and genre_param %}
+            {# Multi-select genre dropdown: a card shows if it has ANY of the ticked genres #}
+            <details class="dropdown" data-genre-param="{{ genre_param }}">
+                <summary class="btn btn-secondary">
+                    <span class="dropdown-label">All genres</span>
+                    <span class="dropdown-caret" aria-hidden="true">▾</span>
+                </summary>
+                <div class="dropdown-panel">
+                    {% for g in genres %}
+                        <label class="dropdown-option">
+                            <input type="checkbox" value="{{ g }}" data-filter-genre>
+                            <span>{{ g }}</span>
+                        </label>
+                    {% endfor %}
+                    <div class="dropdown-footer">
+                        <button type="button" class="btn btn-ghost btn-sm" data-genre-clear>Clear</button>
+                    </div>
+                </div>
+            </details>
+        {% endif %}
+    </div>
+    <p class="filter-empty" hidden>Nothing matches this filter.</p>
+{% endmacro %}
+
+
+{# Card attributes the filters read #}
+{% macro card_data(row) -%}
+    data-type="{{ row.type }}" data-genres="{{ (row.genre or '').split(',')|map('trim')|join('|') }}"
+{%- endmacro %}

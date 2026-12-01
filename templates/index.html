@@ -1,126 +1,56 @@
 {% extends "base.html" %}
+{% from "_macros.html" import progress_fields, filter_bars, card_data %}
 {% block title %}Watchlist{% endblock %}
 {% block content %}
     <h1>{{ current_status.replace('_', ' ').title() }}</h1>
-
-    <!-- Media Type Filter Bar -->
-    <div style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem;">
-        <a href="?type=all" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_type == 'all' or not current_type %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            All
-        </a>
-        <a href="?type=movie" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_type == 'movie' %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            Movies
-        </a>
-        <a href="?type=series" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_type == 'series' %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            Series
-        </a>
-    </div>
 
     {% if not rows %}
         <p>Nothing here yet. <a href="/search">Search for something to add.</a></p>
     {% endif %}
 
-    <div class="grid-container">
-    
-        {% for row in rows %}
-            <div class="card">
-                {% if row.poster_url %}
-                    <img src="{{ row.poster_url }}" alt="{{ row.name }}">
-                {% endif %}
-                <div class="info">
-                    <strong>{{ row.name }}</strong>
-                    <div class="meta">
-                        {{ row.type.title() }} · {{ row.release_year or "—" }} · {{ row.genre or "—" }}
-                        {% if row.rating %} · Rating: {{ row.rating }}/5{% endif %}
+    <div class="filter-scope">
+        {% if rows %}{{ filter_bars(available_genres) }}{% endif %}
+
+        <div class="grid-container">
+            {% for row in rows %}
+                {% set details_url = "/details/" ~ row.type ~ "/" ~ row.tmdb_id %}
+                <div class="card" {{ card_data(row) }}>
+                    <a href="{{ details_url }}" class="poster-link">
+                        {% if row.poster_url %}
+                            <img src="{{ row.poster_url }}" alt="{{ row.name }}" loading="lazy">
+                        {% else %}
+                            <div class="poster-placeholder">{{ row.name }}</div>
+                        {% endif %}
+                    </a>
+                    <div class="info">
+                        <a href="{{ details_url }}" class="title-link"><strong>{{ row.name }}</strong></a>
+                        <div class="meta">
+                            {{ row.type.title() }} · {{ row.release_year or "—" }} · {{ row.genre or "—" }}
+                            {% if row.rating %} · Rating: {{ row.rating }}/5{% endif %}
+                        </div>
+                    </div>
+                    <div class="action-row">
+                        <form class="inline progress-form" action="/watch-status/{{ row.watch_id }}/update/{{ page_type }}" method="post">
+                            {{ progress_fields(row.watch_id, row.status, row.type != "movie",
+                                               row.season_episode_counts_json, row.season_progress, row.episode_progress) }}
+
+                            {% if row.status == "watching" %}
+                                <label for="fav-{{ row.watch_id }}" class="fav-label">
+                                    <input id="fav-{{ row.watch_id }}" type="checkbox" name="favourite" {% if row.is_favourite %}checked{% endif %}>
+                                    Favourite
+                                </label>
+                            {% endif %}
+
+                            <span class="rating-field"><label for="rating-{{ row.watch_id }}">★</label> <input id="rating-{{ row.watch_id }}" type="number" name="rating" min="1" max="5" value="{{ row.rating or '' }}" class="num-sm"></span>
+                            <button type="submit" class="btn btn-primary">Save</button>
+                        </form>
+
+                        <form class="inline" action="/watch-status/{{ row.watch_id }}/delete/{{ page_type }}" method="post">
+                            <button type="submit" class="btn btn-danger">Remove</button>
+                        </form>
                     </div>
                 </div>
-                <div class="action-row">
-                    <form class="inline" action="/watch-status/{{ row.watch_id }}/update/{{ page_type }}" method="post">
-                        <select name="status">
-                            <option value="want_to_watch" {% if row.status == "want_to_watch" %}selected{% endif %}>Want to watch</option>
-                            <option value="watching" {% if row.status == "watching" %}selected{% endif %}>Watching</option>
-                            <option value="watched" {% if row.status == "watched" %}selected{% endif %}>Watched</option>
-                        </select>
-                        {% if row.type != "movie" %}
-                            {% if row.season_episode_counts %}
-                                <label for="season-{{ row.watch_id }}">Season:</label>
-                                <select id="season-{{ row.watch_id }}" name="season" class="season-select" data-episodes='{{ row.season_episode_counts_json }}'>
-                                    <option value="">—</option>
-                                    {% for season_num in row.season_episode_counts.keys() %}
-                                        <option value="{{ season_num }}" {% if row.season_progress == season_num|int %}selected{% endif %}>Season {{ season_num }}</option>
-                                    {% endfor %}
-                                </select>
-
-                                <label for="ep-{{ row.watch_id }}">Ep:</label>
-                                <select id="ep-{{ row.watch_id }}" name="episode" class="episode-select" data-current="{{ row.episode_progress or '' }}">
-                                    <option value="">—</option>
-                                </select>
-                            {% else %}
-                                <!-- No TMDB season data stored for this title (e.g. added before this feature) -->
-                                <label for="season-{{ row.watch_id }}">Season:</label>
-                                <input id="season-{{ row.watch_id }}" type="number" name="season" min="1" value="{{ row.season_progress or '' }}" style="width: 3.5rem;">
-                                <label for="ep-{{ row.watch_id }}">Ep:</label>
-                                <input id="ep-{{ row.watch_id }}" type="number" name="episode" value="{{ row.episode_progress or '' }}" style="width: 4rem;">
-                            {% endif %}
-                        {% endif %}
-
-                        {% if row.status == "watching" %}
-                        <label for="fav-{{ row.watch_id }}">
-                            <input id="fav-{{ row.watch_id }}" type="checkbox" name="favourite" {% if row.is_favourite %}checked{% endif %}>
-                            Favourite
-                        </label>
-                        {% endif %}
-
-                        <!-- Rating input with label -->
-                        <label for="rating-{{ row.watch_id }}">★:</label>
-                        <input id="rating-{{ row.watch_id }}" type="number" name="rating" min="1" max="5" value="{{ row.rating or '' }}" style="width: 3.5rem;">
-                        <button type="submit">Save</button>
-                    </form>
-
-                    <form class="inline" action="/watch-status/{{ row.watch_id }}/delete/{{ page_type }}" method="post" style="margin: 1;">
-                        <button type="submit" class="btn-danger">Remove</button>
-                    </form>
-                </div>
-            </div>
-        {% endfor %}
+            {% endfor %}
+        </div>
     </div>
-
-    <script>
-        document.querySelectorAll('.season-select').forEach(function (seasonSelect) {
-            var episodeSelect = seasonSelect.closest('form').querySelector('.episode-select');
-            if (!episodeSelect) return;
-
-            var episodeCounts = JSON.parse(seasonSelect.dataset.episodes || '{}');
-            var currentEpisode = episodeSelect.dataset.current || '';
-
-            function populateEpisodes(seasonNum) {
-                var previousValue = episodeSelect.value || currentEpisode;
-                episodeSelect.innerHTML = '';
-                var placeholder = document.createElement('option');
-                placeholder.value = '';
-                placeholder.textContent = '—';
-                episodeSelect.appendChild(placeholder);
-
-                var count = episodeCounts[seasonNum];
-                if (!count) return;
-                for (var i = 1; i <= count; i++) {
-                    var opt = document.createElement('option');
-                    opt.value = i;
-                    opt.textContent = i;
-                    if (String(i) === String(previousValue)) opt.selected = true;
-                    episodeSelect.appendChild(opt);
-                }
-            }
-
-            populateEpisodes(seasonSelect.value);
-
-            seasonSelect.addEventListener('change', function () {
-                currentEpisode = '';
-                populateEpisodes(seasonSelect.value);
-            });
-        });
-    </script>
 {% endblock %}

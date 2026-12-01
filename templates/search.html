@@ -2,33 +2,32 @@
 {% block title %}Search for all the movies/series{% endblock %}
 {% block content %}
     <h1>Search for all the movies and series</h1>
-    <form action="/search" method="get">
-        <input type="text" name="q" value="{{ query }}" placeholder="Search movies or series..." style="width:60%">
-        <button type="submit">Search</button>
+    <form action="/search" method="get" class="search-form">
+        <input type="search" name="q" value="{{ query }}" placeholder="Search movies or series..." class="search-input">
+        <button type="submit" class="btn btn-primary">Search</button>
     </form>
 
-    {% if query and not results %}
-        <p>No results for "{{ query }}".</p>
+    {% if query %}
+        {% if not results %}
+            <p>No results for "{{ query }}". <a href="/search">Back to trending</a></p>
+        {% endif %}
+    {% else %}
+        <div class="section-heading">
+            <h2>Trending this week</h2>
+            <span class="section-sub">Most popular movies and series on TMDB right now</span>
+        </div>
     {% endif %}
 
-    {% for r in results %}
-        <div class="card">
-            {% if r.poster_url %}
-                <img src="{{ r.poster_url }}" alt="{{ r.name }}">
-            {% endif %}
-            <div class="info">
-                <strong>{{ r.name }}</strong>
-                <div class="meta">{{ r.type.title() }} · {{ r.release_year or "—" }} · {{ r.genre or "—" }}</div>
-            </div>
-            <form class="inline" action="/add" method="post">
-                <input type="hidden" name="tmdb_id" value="{{ r.tmdb_id }}">
-                <input type="hidden" name="name" value="{{ r.name }}">
-                <input type="hidden" name="type" value="{{ r.type }}">
-                <input type="hidden" name="genre" value="{{ r.genre or '' }}">
-                <input type="hidden" name="release_year" value="{{ r.release_year or '' }}">
-                <input type="hidden" name="poster_url" value="{{ r.poster_url or '' }}">
-                <button type="submit">Add to watchlist</button>
-            </form>
+    <div class="grid-container" id="results-grid">
+        {% include "_result_cards.html" %}
+    </div>
+
+    {% if next_offset %}
+        <div class="load-more">
+            <button type="button" class="btn btn-secondary" data-load-more
+                    data-url="/search/trending" data-offset="{{ next_offset }}" data-target="#results-grid">
+                Load more
+            </button>
         </div>
-    {% endfor %}
+    {% endif %}
 {% endblock %}

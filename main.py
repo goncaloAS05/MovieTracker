@@ -2,7 +2,7 @@ import os
 import json
 import secrets
 from fastapi import FastAPI, Request, Form, status
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import URLSafeSerializer
@@ -43,6 +43,71 @@ def _parse_season_data(rows):
         row["season_episode_counts"] = season_map
         row["season_episode_counts_json"] = json.dumps(season_map)
     return rows
+
+def _split_genres(genre_string):
+    return [g.strip() for g in (genre_string or "").split(",") if g.strip()]
+
+
+def _all_genres(rows):
+    """Sorted list of every genre present in rows (for the filter buttons)."""
+    return sorted({g for row in rows for g in _split_genres(row.get("genre"))})
+
+
+def _last_episode(season_map):
+    """(last season number, episode count of that season) or (None, None)."""
+    # Ignore announced seasons that have no episodes yet
+    aired = [int(s) for s, count in (season_map or {}).items() if count and int(count) > 0]
+    if not aired:
+        return None, None
+    last_season = max(aired)
+    return last_season, int(season_map[str(last_season)])
+
+
+def _resolve_progress(status, season, episode, season_map,
+                      old_status=None, old_season=None, old_episode=None):
+    """Keep a series' status and episode progress consistent.
+
+    - Switching to "watched" fills progress up to the last episode of the last season.
+    - Changing progress to anything short of the finale means "watching";
+      changing it to the finale means "watched".
+    For a brand-new entry (old_status None) any chosen episode counts as a change.
+    Returns (status, season, episode)."""
+    last_season, last_episode = _last_episode(season_map)
+    if not last_season:
+        return status, season, episode
+
+    progress_changed = (season, episode or 0) != (old_season, old_episode or 0)
+    just_marked_watched = status == "watched" and old_status != "watched"
+
+    if status == "watched" and (just_marked_watched or not progress_changed):
+        return status, last_season, last_episode
+    if progress_changed and season and episode:
+        finale = (season, episode) == (last_season, last_episode)
+        return ("watched" if finale else "watching"), season, episode
+    return status, season, episode
+
+
+DISCOVER_BATCH = 30  # trending titles shown per "page" on the search screen
+
+
+def _statuses_by_tmdb_id():
+    """{tmdb_id: status} for everything in the user's list, so search and
+    discover results can show "In your list" instead of an Add button."""
+    conn = db.get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT t.tmdb_id, ws.status FROM watch_status ws
+        JOIN titles t ON t.id = ws.title_id
+        WHERE ws.user_id = %s
+        """,
+        (DEFAULT_USER_ID,),
+    )
+    statuses = {tmdb_id: status for tmdb_id, status in cur.fetchall()}
+    cur.close()
+    conn.close()
+    return statuses
+
 
 def get_current_user(request: Request):
     """Helper to check if the user has a valid login cookie."""
@@ -87,7 +152,7 @@ def logout():
 # ---------- Watchlist views ----------
 
 @app.get("/")
-def home(request: Request, status: str = "want_to_watch", type: str = "all"):
+def home(request: Request, status: str = "want_to_watch", type: str = "all", genre: str = ""):
     """Show titles filtered by status and media type."""
     user = get_current_user(request)
     if not user:
@@ -97,7 +162,7 @@ def home(request: Request, status: str = "want_to_watch", type: str = "all"):
     cur = conn.cursor()
 
     query = """
-        SELECT t.id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
+        SELECT t.id, t.tmdb_id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
                t.season_episode_counts, t.poster_url, ws.id AS watch_id,
                ws.status, ws.rating, ws.episode_progress, ws.season_progress,
                ws.is_favourite
@@ -106,18 +171,15 @@ def home(request: Request, status: str = "want_to_watch", type: str = "all"):
         WHERE ws.user_id = %s AND ws.status = %s
     """
     params = [DEFAULT_USER_ID, status]
-
-    # Add media type filter if specified
-    if type in ("movie", "series"):
-        query += " AND t.type = %s"
-        params.append(type)
-
+    # No type/genre filtering here: all rows are sent once and the filter
+    # buttons hide/show cards in the browser (instant, no reload).
     query += " ORDER BY ws.date_added DESC"
 
     cur.execute(query, tuple(params))
     columns = [c[0] for c in cur.description]
     rows = [dict(zip(columns, row)) for row in cur.fetchall()]
     rows = _parse_season_data(rows)
+    available_genres = _all_genres(rows)
     cur.close()
     conn.close()
 
@@ -128,13 +190,15 @@ def home(request: Request, status: str = "want_to_watch", type: str = "all"):
             "rows": rows,
             "current_status": status,
             "current_type": type,
+            "current_genre": genre,
+            "available_genres": available_genres,
             "page_type": "home",
         },
     )
 
 
 @app.get("/watching")
-def watching_list(request: Request, status: str = "watching", type: str = "all"):
+def watching_list(request: Request, status: str = "watching", type: str = "all", genre: str = ""):
     """Show titles in progress filtered by media type."""
     user = get_current_user(request)
     if not user:
@@ -144,7 +208,7 @@ def watching_list(request: Request, status: str = "watching", type: str = "all")
     cur = conn.cursor()
 
     query = """
-        SELECT t.id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
+        SELECT t.id, t.tmdb_id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
                t.season_episode_counts, t.poster_url, ws.id AS watch_id,
                ws.status, ws.rating, ws.episode_progress, ws.season_progress,
                ws.is_favourite
@@ -153,17 +217,15 @@ def watching_list(request: Request, status: str = "watching", type: str = "all")
         WHERE ws.user_id = %s AND ws.status = %s
     """
     params = [DEFAULT_USER_ID, status]
-
-    if type in ("movie", "series"):
-        query += " AND t.type = %s"
-        params.append(type)
-
+    # No type/genre filtering here: all rows are sent once and the filter
+    # buttons hide/show cards in the browser (instant, no reload).
     query += " ORDER BY ws.date_added DESC"
 
     cur.execute(query, tuple(params))
     columns = [c[0] for c in cur.description]
     rows = [dict(zip(columns, row)) for row in cur.fetchall()]
     rows = _parse_season_data(rows)
+    available_genres = _all_genres(rows)
     cur.close()
     conn.close()
 
@@ -174,6 +236,8 @@ def watching_list(request: Request, status: str = "watching", type: str = "all")
             "rows": rows,
             "current_status": status,
             "current_type": type,
+            "current_genre": genre,
+            "available_genres": available_genres,
             "page_type": "watching",
         },
     )
@@ -202,6 +266,23 @@ def update_status(
     episode_value = int(episode) if episode else 0
     season_value = int(season) if season else None
     is_favourite_value = favourite == "on"
+
+    cur.execute(
+        """
+        SELECT t.type, t.tmdb_id, t.season_episode_counts, ws.status, ws.season_progress, ws.episode_progress
+        FROM watch_status ws JOIN titles t ON t.id = ws.title_id
+        WHERE ws.id = %s AND ws.user_id = %s
+        """,
+        (watch_id, DEFAULT_USER_ID),
+    )
+    current = cur.fetchone()
+    if current and current[0] == "series":
+        _, _, raw_counts, old_status, old_season, old_episode = current
+        season_map = _parse_season_data([{"season_episode_counts": raw_counts}])[0]["season_episode_counts"]
+        status, season_value, episode_value = _resolve_progress(
+            status, season_value, episode_value, season_map, old_status, old_season, old_episode
+        )
+
     date_watched_clause = ", date_watched = NOW()" if status != "want_to_watch" else ""
     
     cur.execute(
@@ -214,6 +295,10 @@ def update_status(
     )
     cur.close()
     conn.close()
+    if type == "details" and current:
+        return RedirectResponse(f"/details/{current[0]}/{current[1]}", status_code=303)
+    if type == "dashboard":
+        return RedirectResponse("/dashboard", status_code=303)
     if type == "watching":
         return RedirectResponse("/watching", status_code=303)
     
@@ -240,7 +325,69 @@ def delete_status(request: Request, watch_id: int, type: str):
     conn.close()
     if type == "watching":
         return RedirectResponse("/watching", status_code=303)
+    if type == "dashboard":
+        return RedirectResponse("/dashboard", status_code=303)
     return RedirectResponse("/", status_code=303)
+
+
+# ---------- Title details ----------
+
+@app.get("/details/{media_type}/{tmdb_id}")
+def title_details(request: Request, media_type: str, tmdb_id: int):
+    """Details page for a movie/series: synopsis, cast, genres and rating from
+    TMDB, plus the user's own status/rating if it's already in their list."""
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+
+    tmdb_type = "movie" if media_type == "movie" else "tv"
+    details = tmdb.get_full_details(tmdb_id, tmdb_type)
+
+    conn = db.get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT ws.status, ws.rating, ws.season_progress, ws.episode_progress, ws.is_favourite,
+               ws.id, t.season_episode_counts
+        FROM watch_status ws JOIN titles t ON t.id = ws.title_id
+        WHERE t.tmdb_id = %s AND ws.user_id = %s
+        """,
+        (tmdb_id, DEFAULT_USER_ID),
+    )
+    found = cur.fetchone()
+    cur.close()
+    conn.close()
+
+    in_list = None
+    if found:
+        in_list = dict(zip(
+            ("status", "rating", "season_progress", "episode_progress", "is_favourite",
+             "watch_id", "season_episode_counts"), found
+        ))
+        _parse_season_data([in_list])
+        # Titles added before season data was stored: fall back to TMDB's
+        if not in_list["season_episode_counts"]:
+            in_list["season_episode_counts"] = details["season_episode_counts"]
+            in_list["season_episode_counts_json"] = json.dumps(details["season_episode_counts"])
+
+    return templates.TemplateResponse(
+        "details.html",
+        {
+            "request": request,
+            "d": details,
+            "in_list": in_list,
+            "seasons_json": json.dumps(details["season_episode_counts"]),
+        },
+    )
+
+
+@app.get("/api/seasons/{tmdb_id}")
+def season_counts(request: Request, tmdb_id: int):
+    """Episode count per season for a series. Used by the search page to fill
+    the season/episode pickers only when the user wants to set progress."""
+    if not get_current_user(request):
+        return JSONResponse({}, status_code=401)
+    return JSONResponse(tmdb.get_details(tmdb_id, "tv")["season_episode_counts"])
 
 
 # ---------- Search / add via TMDB ----------
@@ -251,10 +398,61 @@ def search_page(request: Request, q: str = ""):
     if not user:
         return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
     
-    results = tmdb.search(q) if q else []
+    in_list = _statuses_by_tmdb_id()
+    if q:
+        results, next_offset = tmdb.search(q), None
+    else:
+        # Empty search box: show what's trending on TMDB this week instead
+        results, next_offset = _trending_unwatched(0, in_list)
     return templates.TemplateResponse(
-        "search.html", {"request": request, "query": q, "results": results}
+        "search.html",
+        {
+            "request": request,
+            "query": q,
+            "results": results,
+            "in_list": in_list,
+            "next_offset": next_offset,
+        },
     )
+
+
+def _trending_unwatched(offset, in_list):
+    """Up to DISCOVER_BATCH trending titles starting at `offset` in TMDB's
+    trending list, skipping anything already marked as watched. Keeps fetching
+    until the batch is full, so hiding watched titles doesn't shrink it.
+    Returns (titles, offset to continue from, or None when the list is exhausted)."""
+    watched = {tmdb_id for tmdb_id, status in in_list.items() if status == "watched"}
+    results, position = [], offset
+    for _ in range(5):  # at most 5 TMDB requests per batch
+        batch, has_more = tmdb.trending(position, DISCOVER_BATCH)
+        for item in batch:
+            if item["tmdb_id"] in watched:
+                continue
+            if len(results) == DISCOVER_BATCH:
+                return results, item["position"]  # continue from the first unused one
+            results.append(item)
+        position += DISCOVER_BATCH
+        if not has_more:
+            return results, None
+        if len(results) == DISCOVER_BATCH:
+            return results, position
+    return results, position
+
+
+@app.get("/search/trending")
+def trending_more(request: Request, offset: int = 0):
+    """Next batch of trending titles, as card HTML for the "Load more" button."""
+    if not get_current_user(request):
+        return HTMLResponse("", status_code=401)
+    in_list = _statuses_by_tmdb_id()
+    results, next_offset = _trending_unwatched(offset, in_list)
+    response = templates.TemplateResponse(
+        "_result_cards.html",
+        {"request": request, "results": results, "in_list": in_list},
+    )
+    # Tell the page where the next batch starts (empty = nothing more to load)
+    response.headers["X-Next-Offset"] = str(next_offset) if next_offset is not None else ""
+    return response
 
 
 @app.post("/add")
@@ -266,20 +464,25 @@ def add_title(
     genre: str = Form(None),
     release_year: str = Form(None),
     poster_url: str = Form(None),
+    status: str = Form("want_to_watch"),
+    season: str = Form(None),
+    episode: str = Form(None),
 ):
-    """Insert a title (if not already in our DB) and add it to the watchlist."""
+    """Insert a title (if not already in our DB) and add it to the user's list,
+    optionally already as watching/watched with episode progress."""
     user = get_current_user(request)
     if not user:
-        return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
+        return RedirectResponse(url="/login", status_code=302)
     
     conn = db.get_connection()
     cur = conn.cursor()
 
-    cur.execute("SELECT id FROM titles WHERE tmdb_id = %s", (tmdb_id,))
+    cur.execute("SELECT id, season_episode_counts FROM titles WHERE tmdb_id = %s", (tmdb_id,))
     existing = cur.fetchone()
 
     if existing:
         title_id = existing[0]
+        season_episode_counts = _parse_season_data([{"season_episode_counts": existing[1]}])[0]["season_episode_counts"]
     else:
         media_type = "movie" if type == "movie" else "tv"
         details = tmdb.get_details(tmdb_id, media_type)
@@ -303,15 +506,32 @@ def add_title(
         cur.execute("SELECT id FROM titles WHERE tmdb_id = %s", (tmdb_id,))
         title_id = cur.fetchone()[0]
 
+    if status not in ("want_to_watch", "watching", "watched"):
+        status = "want_to_watch"
+    season_value = int(season) if season else None
+    episode_value = int(episode) if episode else 0
+    if type == "series":
+        status, season_value, episode_value = _resolve_progress(
+            status, season_value, episode_value, season_episode_counts
+        )
+
     cur.execute(
-        """
-        INSERT INTO watch_status (user_id, title_id, status)
-        VALUES (%s, %s, 'want_to_watch')
+        f"""
+        INSERT INTO watch_status (user_id, title_id, status, season_progress, episode_progress
+                                  {", date_watched" if status != "want_to_watch" else ""})
+        VALUES (%s, %s, %s, %s, %s {", NOW()" if status != "want_to_watch" else ""})
         """,
-        (DEFAULT_USER_ID, title_id),
+        (DEFAULT_USER_ID, title_id, status, season_value, episode_value),
     )
     cur.close()
     conn.close()
+    # Added from a card on the search page: stay there, just report the result
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JSONResponse({"ok": True, "status": status})
+    if status == "watching":
+        return RedirectResponse("/watching", status_code=303)
+    if status == "watched":
+        return RedirectResponse("/dashboard", status_code=303)
     return RedirectResponse("/", status_code=303)
 
 
@@ -366,6 +586,23 @@ def dashboard(request: Request, fav_type: str = "all", rest_type: str = "all"):
     # Sort the list by the highest watch count (the 3rd item in the tuple at index 2)
     genre_stats.sort(key=lambda x: x[2], reverse=True)
 
+    # Per-genre totals for the charts: movie/series counts stacked, and the
+    # average rating across both types.
+    genre_chart = {}
+    for (genre, media_type), data in genre_tracker.items():
+        g = genre_chart.setdefault(genre, {"genre": genre, "movie": 0, "series": 0,
+                                          "rating_sum": 0, "rating_count": 0})
+        g[media_type] += data["count"]
+        g["rating_sum"] += data["rating_sum"]
+        g["rating_count"] += data["rating_count"]
+    genre_chart = sorted(genre_chart.values(), key=lambda g: g["movie"] + g["series"], reverse=True)
+    for g in genre_chart:
+        g["total"] = g["movie"] + g["series"]
+        g["avg_rating"] = g["rating_sum"] / g["rating_count"] if g["rating_count"] else None
+    genre_max = max((g["total"] for g in genre_chart), default=0)
+    rating_chart = sorted((g for g in genre_chart if g["avg_rating"] is not None),
+                          key=lambda g: g["avg_rating"], reverse=True)
+
     cur.execute(
         """
         SELECT DATE_FORMAT(date_watched, '%%Y-%%m') AS month, COUNT(*) AS count
@@ -377,10 +614,11 @@ def dashboard(request: Request, fav_type: str = "all", rest_type: str = "all"):
         (DEFAULT_USER_ID,),
     )
     monthly_stats = cur.fetchall()
+    month_max = max((count for _, count in monthly_stats), default=0)
 
     # --- Fetch Favourite Titles ---
     fav_query = """
-        SELECT t.id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
+        SELECT t.id, t.tmdb_id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
                t.season_episode_counts, t.poster_url, ws.id AS watch_id,
                ws.status, ws.rating, ws.episode_progress, ws.season_progress,
                ws.is_favourite
@@ -389,11 +627,6 @@ def dashboard(request: Request, fav_type: str = "all", rest_type: str = "all"):
         WHERE ws.user_id = %s AND ws.is_favourite = TRUE
     """
     fav_params = [DEFAULT_USER_ID]
-    
-    if fav_type in ("movie", "series"):
-        fav_query += " AND t.type = %s"
-        fav_params.append(fav_type)
-        
     fav_query += " ORDER BY ws.date_added DESC"
     
     cur.execute(fav_query, tuple(fav_params))
@@ -402,7 +635,7 @@ def dashboard(request: Request, fav_type: str = "all", rest_type: str = "all"):
     favourite_rows = _parse_season_data(favourite_rows)
 
     rest_query = """
-        SELECT t.id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
+        SELECT t.id, t.tmdb_id, t.name, t.type, t.genre, t.release_year, t.total_seasons,
                t.season_episode_counts, t.poster_url, ws.id AS watch_id,
                ws.status, ws.rating, ws.episode_progress, ws.season_progress,
                ws.is_favourite
@@ -411,11 +644,6 @@ def dashboard(request: Request, fav_type: str = "all", rest_type: str = "all"):
         WHERE ws.user_id = %s AND ws.status = 'watched' AND ws.is_favourite = FALSE
     """
     rest_params = [DEFAULT_USER_ID]
-    
-    if rest_type in ("movie", "series"):
-        rest_query += " AND t.type = %s"
-        rest_params.append(rest_type)
-        
     rest_query += " ORDER BY ws.date_added DESC"
     
     cur.execute(rest_query, tuple(rest_params))
@@ -430,6 +658,12 @@ def dashboard(request: Request, fav_type: str = "all", rest_type: str = "all"):
             "request": request, 
             "genre_stats": genre_stats, 
             "monthly_stats": monthly_stats, 
+            "month_max": month_max,
+            "genre_chart": genre_chart,
+            "genre_max": genre_max,
+            "rating_chart": rating_chart,
+            "fav_genres": _all_genres(favourite_rows),
+            "rest_genres": _all_genres(rest_rows),
             "favourite_titles": favourite_rows,
             "rest_titles": rest_rows,
             "current_fav_type": fav_type,

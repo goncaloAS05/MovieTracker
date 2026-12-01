@@ -1,0 +1,42 @@
+{# Cards for TMDB results (search and trending). Rendered inside the search
+   page's grid, and on its own as the HTML returned to "Load more". #}
+{% from "_macros.html" import progress_fields %}
+{% set status_names = {"want_to_watch": "Want to watch", "watching": "Watching", "watched": "Watched"} %}
+{% for r in results %}
+    {% set details_url = "/details/" ~ r.type ~ "/" ~ r.tmdb_id %}
+    {% set mine = in_list.get(r.tmdb_id) %}
+    <div class="card {% if mine %}in-list{% endif %}" data-key="{{ r.type }}-{{ r.tmdb_id }}">
+        <a href="{{ details_url }}" class="poster-link">
+            {% if r.poster_url %}
+                <img src="{{ r.poster_url }}" alt="{{ r.name }}" loading="lazy">
+            {% else %}
+                <div class="poster-placeholder">{{ r.name }}</div>
+            {% endif %}
+        </a>
+        <div class="info">
+            <a href="{{ details_url }}" class="title-link"><strong>{{ r.name }}</strong></a>
+            <div class="meta">
+                {{ r.type.title() }} · {{ r.release_year or "—" }}
+                {% if r.vote_average %} · <span class="tmdb-score">★ {{ "%.1f"|format(r.vote_average) }}</span>{% endif %}
+            </div>
+            <div class="meta">{{ r.genre or "—" }}</div>
+        </div>
+        <div class="action-row">
+            {% if mine %}
+                <a href="{{ details_url }}" class="in-list-badge" title="Already in your list">✓ {{ status_names.get(mine, mine) }}</a>
+            {% else %}
+                <form class="inline progress-form" action="/add" method="post" data-ajax-add>
+                    <input type="hidden" name="tmdb_id" value="{{ r.tmdb_id }}">
+                    <input type="hidden" name="name" value="{{ r.name }}">
+                    <input type="hidden" name="type" value="{{ r.type }}">
+                    <input type="hidden" name="genre" value="{{ r.genre or '' }}">
+                    <input type="hidden" name="release_year" value="{{ r.release_year or '' }}">
+                    <input type="hidden" name="poster_url" value="{{ r.poster_url or '' }}">
+                    {{ progress_fields("s" ~ r.tmdb_id, "want_to_watch", r.type == "series",
+                                       lazy_url="/api/seasons/" ~ r.tmdb_id, hide_until_progress=True) }}
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+{% endfor %}

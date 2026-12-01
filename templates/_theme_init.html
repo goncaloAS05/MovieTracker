@@ -1,0 +1,10 @@
+{# Applies the saved day/night choice before the page paints (no flash).
+   With nothing saved, the page follows the device's light/dark setting. #}
+<script>
+    try {
+        var savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'dark' || savedTheme === 'light') {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        }
+    } catch (e) { /* storage blocked: follow the device setting */ }
+</script>

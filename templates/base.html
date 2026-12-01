@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Movie Tracker</title>
+    {% include "_theme_init.html" %}
     <!-- Links to the static directory mounted in main.py -->
-    <link rel="stylesheet" href="/static/style.css"> 
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/app.js" defer></script>
 </head>
 <body>
     <header>
@@ -17,6 +19,7 @@
                 <li><a href="/search">Search</a></li>
                 <li><a href="/dashboard">Dashboard</a></li>
             </ul>
+            <div class="nav-actions">{% include "_theme_toggle.html" %}</div>
         </nav>
     </header>
 

@@ -1,141 +1,167 @@
 {% extends "base.html" %}
+{% from "_macros.html" import filter_bars, card_data %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+    {% set month_names = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] %}
     <h1>Dashboard</h1>
 
-    <h2>Watched by genre</h2>
-    {% if genre_stats %}
-        <table>
-            <tr>
-                <th>Genre</th>
-                <th>Type</th>
-                <th>Watched</th>
-                <th>Avg Rating</th>
-            </tr>
-            <!-- We unpack all 4 variables here -->
-            {% for genre, media_type, count, avg_rating in genre_stats %}
-                <tr>
-                    <td>{{ genre }}</td>
-                    <td>{{ media_type }}</td>
-                    <td>{{ count }}</td>
-                    <td>{{ "%.1f"|format(avg_rating) if avg_rating else "—" }}</td>
-                </tr>
-            {% endfor %}
-        </table>
-    {% else %}
-        <p>No watched titles with ratings yet.</p>
-    {% endif %}
-
-    <h2>Watched per month</h2>
-    {% if monthly_stats %}
-        <table>
-            <tr><th>Month</th><th>Count</th></tr>
-            {% for month, count in monthly_stats %}
-                <tr><td>{{ month }}</td><td>{{ count }}</td></tr>
-            {% endfor %}
-        </table>
-    {% else %}
-        <p>No watch history yet.</p>
-    {% endif %}
-
-    <h2>Favourite Titles ★</h2>
-    <div style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem;">
-        <a href="?fav_type=all&rest_type={{ current_rest_type }}" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_fav_type == 'all' or not current_fav_type %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            All
-        </a>
-        <a href="?fav_type=movie&rest_type={{ current_rest_type }}" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_fav_type == 'movie' %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            Movies
-        </a>
-        <a href="?fav_type=series&rest_type={{ current_rest_type }}" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_fav_type == 'series' %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            Series
-        </a>
-    </div>
-    {% if favourite_titles %}
-        <div class="grid-container">
-            {% for row in favourite_titles %}
-                <div class="card">
-                    {% if row.poster_url %}
-                        <img src="{{ row.poster_url }}" alt="{{ row.name }}">
-                    {% endif %}
-                    <div class="info">
-                        <strong>{{ row.name }}</strong>
-                        <div class="meta">
-                            {{ row.type.title() }} · {{ row.release_year or "—" }} · {{ row.genre or "—" }}
-                            {% if row.rating %} · Rating: {{ row.rating }}/5{% endif %}
+    <div class="chart-grid">
+        <!-- Chart 1: watched titles per genre, movies and series stacked -->
+        <section class="chart-card">
+            <h2>Watched by genre</h2>
+            {% if genre_chart %}
+                <div class="chart-legend" aria-hidden="true">
+                    <span><i class="swatch s-movie"></i>Movies</span>
+                    <span><i class="swatch s-series"></i>Series</span>
+                </div>
+                <div class="hbar-chart" role="img" aria-label="Watched titles per genre, split into movies and series">
+                    {% for g in genre_chart %}
+                        <div class="hbar-row">
+                            <span class="hbar-label">{{ g.genre }}</span>
+                            <div class="hbar-track">
+                                {% if g.movie %}
+                                    <span class="hbar-seg s-movie" style="width: {{ g.movie / genre_max * 100 }}%"
+                                          data-tip="{{ g.genre }} · {{ g.movie }} movie{{ 's' if g.movie != 1 }}"></span>
+                                {% endif %}
+                                {% if g.series %}
+                                    <span class="hbar-seg s-series" style="width: {{ g.series / genre_max * 100 }}%"
+                                          data-tip="{{ g.genre }} · {{ g.series }} series"></span>
+                                {% endif %}
+                                <span class="hbar-value">{{ g.total }}</span>
+                            </div>
                         </div>
-                    </div>
-                    <div class="action-row">
-                        <form class="inline" action="/watch-status/{{ row.watch_id }}/update" method="post">
-                            <!-- Preserves existing status when submitting from the dashboard -->
-                            <input type="hidden" name="status" value="{{ row.status }}">
-                            <input type="hidden" name="favourite" value="on">
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="chart-empty">Mark something as watched to see your genres.</p>
+            {% endif %}
+        </section>
 
-                            <!-- Rating input with label -->
-                            <label for="rating-{{ row.watch_id }}">★:</label>
-                            <input id="rating-{{ row.watch_id }}" type="number" name="rating" min="1" max="5" value="{{ row.rating or '' }}" style="width: 3.5rem;">
-                            <button type="submit">Save</button>
-                        </form>
+        <!-- Chart 2: average rating per genre (0-5) -->
+        <section class="chart-card">
+            <h2>Average rating by genre</h2>
+            {% if rating_chart %}
+                <div class="hbar-chart" role="img" aria-label="Average rating per genre out of 5">
+                    {% for g in rating_chart %}
+                        <div class="hbar-row">
+                            <span class="hbar-label">{{ g.genre }}</span>
+                            <div class="hbar-track">
+                                <span class="hbar-seg s-rating" style="width: {{ g.avg_rating / 5 * 100 }}%"
+                                      data-tip="{{ g.genre }} · {{ '%.1f'|format(g.avg_rating) }}/5 from {{ g.rating_count }} rating{{ 's' if g.rating_count != 1 }}"></span>
+                                <span class="hbar-value">{{ "%.1f"|format(g.avg_rating) }}</span>
+                            </div>
+                        </div>
+                    {% endfor %}
+                    <div class="hbar-axis"><span>0</span><span>5 ★</span></div>
+                </div>
+            {% else %}
+                <p class="chart-empty">Rate a watched title to see averages.</p>
+            {% endif %}
+        </section>
 
-                        <form class="inline" action="/watch-status/{{ row.watch_id }}/delete" method="post" style="margin: 1;">
-                            <button type="submit" class="btn-danger">Remove</button>
-                        </form>
+        <!-- Chart 3: titles started/finished per month -->
+        <section class="chart-card chart-wide">
+            <h2>Watched per month</h2>
+            {% if monthly_stats %}
+                <div class="col-chart-scroll">
+                    <div class="col-chart" role="img" aria-label="Titles watched per month">
+                        {% for month, count in monthly_stats %}
+                            {% set y, m = month.split('-') %}
+                            <div class="col">
+                                <span class="col-value">{{ count }}</span>
+                                <span class="col-bar" style="height: {{ count / month_max * 100 }}%"
+                                      data-tip="{{ month_names[m|int - 1] }} {{ y }} · {{ count }} title{{ 's' if count != 1 }}"></span>
+                                <span class="col-label">{{ month_names[m|int - 1] }}<br>{{ y }}</span>
+                            </div>
+                        {% endfor %}
                     </div>
                 </div>
-            {% endfor %}
+            {% else %}
+                <p class="chart-empty">No watch history yet.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    {% if genre_stats or monthly_stats %}
+        <details class="chart-table">
+            <summary>Show the numbers as tables</summary>
+            {% if genre_stats %}
+                <table>
+                    <tr><th>Genre</th><th>Type</th><th>Watched</th><th>Avg Rating</th></tr>
+                    {% for genre, media_type, count, avg_rating in genre_stats %}
+                        <tr>
+                            <td>{{ genre }}</td>
+                            <td>{{ media_type }}</td>
+                            <td>{{ count }}</td>
+                            <td>{{ "%.1f"|format(avg_rating) if avg_rating else "—" }}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+            {% if monthly_stats %}
+                <table>
+                    <tr><th>Month</th><th>Count</th></tr>
+                    {% for month, count in monthly_stats %}
+                        <tr><td>{{ month }}</td><td>{{ count }}</td></tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        </details>
+    {% endif %}
+
+    {% macro title_card(row, is_fav) %}
+        {% set details_url = "/details/" ~ row.type ~ "/" ~ row.tmdb_id %}
+        <div class="card" {{ card_data(row) }}>
+            <a href="{{ details_url }}" class="poster-link">
+                {% if row.poster_url %}
+                    <img src="{{ row.poster_url }}" alt="{{ row.name }}" loading="lazy">
+                {% else %}
+                    <div class="poster-placeholder">{{ row.name }}</div>
+                {% endif %}
+            </a>
+            <div class="info">
+                <a href="{{ details_url }}" class="title-link"><strong>{{ row.name }}</strong></a>
+                <div class="meta">
+                    {{ row.type.title() }} · {{ row.release_year or "—" }} · {{ row.genre or "—" }}
+                    {% if row.rating %} · Rating: {{ row.rating }}/5{% endif %}
+                </div>
+            </div>
+            <div class="action-row">
+                <form class="inline" action="/watch-status/{{ row.watch_id }}/update/dashboard" method="post">
+                    <!-- Keep status, progress and favourite as they are; only the rating changes here -->
+                    <input type="hidden" name="status" value="{{ row.status }}">
+                    <input type="hidden" name="season" value="{{ row.season_progress or '' }}">
+                    <input type="hidden" name="episode" value="{{ row.episode_progress or '' }}">
+                    {% if is_fav %}<input type="hidden" name="favourite" value="on">{% endif %}
+                    <span class="rating-field"><label for="rating-{{ row.watch_id }}">★</label> <input id="rating-{{ row.watch_id }}" type="number" name="rating" min="1" max="5" value="{{ row.rating or '' }}" class="num-sm"></span>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </form>
+                <form class="inline" action="/watch-status/{{ row.watch_id }}/delete/dashboard" method="post">
+                    <button type="submit" class="btn btn-danger">Remove</button>
+                </form>
+            </div>
+        </div>
+    {% endmacro %}
+
+    <h2>Favourite Titles ★</h2>
+    {% if favourite_titles %}
+        <div class="filter-scope">
+            {{ filter_bars(fav_genres, type_param="fav_type", genre_param="fav_genre") }}
+            <div class="grid-container">
+                {% for row in favourite_titles %}{{ title_card(row, True) }}{% endfor %}
+            </div>
         </div>
     {% else %}
         <p>No favourite titles saved yet.</p>
     {% endif %}
+
     <h2>Watched Titles</h2>
-    <div style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem;">
-        <a href="?fav_type={{ current_fav_type }}&rest_type=all" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_rest_type == 'all' or not current_rest_type %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            All
-        </a>
-        <a href="?fav_type={{ current_fav_type }}&rest_type=movie" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_rest_type == 'movie' %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            Movies
-        </a>
-        <a href="?fav_type={{ current_fav_type }}&rest_type=series" 
-           style="padding: 0.4rem 0.9rem; border-radius: 6px; text-decoration: none; font-size: 0.9rem; border: 1px solid #334155; {% if current_rest_type == 'series' %}background-color: #3b82f6; color: white;{% else %}background-color: #1e293b; color: #94a3b8;{% endif %}">
-            Series
-        </a>
-    </div>
     {% if rest_titles %}
-        <div class="grid-container">
-            {% for row in rest_titles %}
-                <div class="card">
-                    {% if row.poster_url %}
-                        <img src="{{ row.poster_url }}" alt="{{ row.name }}">
-                    {% endif %}
-                    <div class="info">
-                        <strong>{{ row.name }}</strong>
-                        <div class="meta">
-                            {{ row.type.title() }} · {{ row.release_year or "—" }} · {{ row.genre or "—" }}
-                            {% if row.rating %} · Rating: {{ row.rating }}/5{% endif %}
-                        </div>
-                    </div>
-                    <div class="action-row">
-                        <form class="inline" action="/watch-status/{{ row.watch_id }}/update" method="post">
-                            <!-- Preserves existing status when submitting from the dashboard -->
-                            <input type="hidden" name="status" value="{{ row.status }}">
-                            <input type="hidden" name="favourite" value="on">
-
-                            <!-- Rating input with label -->
-                            <label for="rating-{{ row.watch_id }}">★:</label>
-                            <input id="rating-{{ row.watch_id }}" type="number" name="rating" min="1" max="5" value="{{ row.rating or '' }}" style="width: 3.5rem;">
-                            <button type="submit">Save</button>
-                        </form>
-
-                        <form class="inline" action="/watch-status/{{ row.watch_id }}/delete" method="post" style="margin: 1;">
-                            <button type="submit" class="btn-danger">Remove</button>
-                        </form>
-                    </div>
-                </div>
-            {% endfor %}
+        <div class="filter-scope">
+            {{ filter_bars(rest_genres, type_param="rest_type", genre_param="rest_genre") }}
+            <div class="grid-container">
+                {% for row in rest_titles %}{{ title_card(row, False) }}{% endfor %}
+            </div>
         </div>
     {% else %}
         <p>No titles saved yet.</p>

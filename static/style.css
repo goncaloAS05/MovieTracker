@@ -1,163 +1,1212 @@
-/* Basic reset and font setup */
+/* =========================================================================
+   Movie Tracker styles
+   Every colour is a variable defined once for day mode (:root) and once for
+   night mode. Night mode applies when the toggle sets data-theme="dark", or
+   when nothing is chosen and the device prefers dark.
+   ========================================================================= */
+
+:root {
+    color-scheme: light;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-2: #eef1f4;
+    --border: #dde1e6;
+    --border-strong: #c3c9d1;
+    --text: #1c2128;
+    --text-2: #5b6470;
+    --text-3: #868e98;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-text: #ffffff;
+    --accent-soft: #e8efff;
+    --danger: #d92d20;
+    --danger-soft: #fdecea;
+    --rating: #b7791f;
+    --header-bg: #1f2937;
+    --header-text: #f3f4f6;
+    --header-muted: #c3c9d2;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+    --shadow-lg: 0 10px 30px rgba(16, 24, 40, 0.16);
+    --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.35);
+    --tooltip-bg: #1f2933;
+    --tooltip-text: #ffffff;
+    /* chart series (validated categorical slots 1 and 2) */
+    --series-movie: #257de0;
+    --series-series: #f47230;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #0f1419;
+        --surface: #181e25;
+        --surface-2: #222a33;
+        --border: #2c3540;
+        --border-strong: #3d4854;
+        --text: #e6e9ed;
+        --text-2: #a3acb7;
+        --text-3: #7b8591;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-text: #ffffff;
+        --accent-soft: #1d2a44;
+        --danger: #f87171;
+        --danger-soft: #3a1d1f;
+        --rating: #f2b84b;
+        --header-bg: #0b0f14;
+        --header-text: #f3f4f6;
+        --header-muted: #a9b1bb;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.55);
+        --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.45);
+        --tooltip-bg: #e6e9ed;
+        --tooltip-text: #111418;
+        --series-movie: #338ced;
+        --series-series: #e76624;
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1419;
+    --surface: #181e25;
+    --surface-2: #222a33;
+    --border: #2c3540;
+    --border-strong: #3d4854;
+    --text: #e6e9ed;
+    --text-2: #a3acb7;
+    --text-3: #7b8591;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-text: #ffffff;
+    --accent-soft: #1d2a44;
+    --danger: #f87171;
+    --danger-soft: #3a1d1f;
+    --rating: #f2b84b;
+    --header-bg: #0b0f14;
+    --header-text: #f3f4f6;
+    --header-muted: #a9b1bb;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.55);
+    --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.45);
+    --tooltip-bg: #e6e9ed;
+    --tooltip-text: #111418;
+    --series-movie: #338ced;
+    --series-series: #e76624;
+}
+
+/* The hidden attribute must win over display:flex on cards/options (used by filters) */
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Base ---------- */
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     margin: 0;
     padding: 0;
-    background-color: #f8f9fa;
-    color: #333;
+    background-color: var(--bg);
+    color: var(--text);
 }
 
-/* Navigation Bar */
+main a {
+    color: var(--accent);
+}
+
+h1, h2 {
+    color: var(--text);
+}
+
+/* ---------- Header ---------- */
 header {
-    background-color: #2c3e50;
-    color: white;
-    padding: 1rem 2rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    background-color: var(--header-bg);
+    color: var(--header-text);
+    padding: 0.85rem 2rem;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 nav {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    max-width: 1000px;
+    max-width: 1200px;
     margin: 0 auto;
 }
 
 nav h1 {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 1.4rem;
+}
+
+nav h1 a {
+    color: var(--header-text);
+    text-decoration: none;
 }
 
 nav ul {
     list-style: none;
     padding: 0;
-    margin: 0;
+    margin: 0 0 0 auto;
     display: flex;
+    align-items: center;
     gap: 1.5rem;
 }
 
-nav a {
-    color: white;
+.nav-actions {
+    margin-left: 1.5rem;
+    display: flex;
+}
+
+nav ul a {
+    color: var(--header-muted);
     text-decoration: none;
     font-weight: 500;
 }
 
-nav a:hover {
-    text-decoration: underline;
-    color: #3498db;
+nav ul a:hover {
+    color: var(--header-text);
 }
 
-/* Main Content Area */
+/* Day/night toggle: shows the moon in day mode, the sun in night mode */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: transparent;
+    color: var(--header-text);
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.theme-toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .theme-toggle .icon-sun { display: block; }
+    :root:not([data-theme="light"]) .theme-toggle .icon-moon { display: none; }
+}
+
+/* ---------- Layout ---------- */
 main {
-    max-width: 1000px;
+    max-width: 1200px;
     margin: 2rem auto;
     padding: 0 2rem;
 }
 
-/* Forms and Buttons */
-input[type="text"], input[type="number"] {
-    padding: 0.5rem;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-}
-
-/* Unify form element heights and borders */
-select, input[type="text"], input[type="number"], button {
-    padding: 0.5rem;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+/* ---------- Form controls ---------- */
+select,
+input[type="text"],
+input[type="search"],
+input[type="password"],
+input[type="number"] {
     box-sizing: border-box;
-    height: 38px; /* Forces everything to be the exact same height */
-    font-size: 1rem;
+    height: 36px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background-color: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
     vertical-align: middle;
 }
 
-/* Button default and hover (replaces your old button CSS) */
-button {
-    background-color: #3498db;
-    color: white;
-    border: none;
+select:focus,
+input:not([type="checkbox"]):focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+}
+
+input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+/* ---------- Buttons ----------
+   .btn-primary    main action (Save, Add, Search)
+   .btn-secondary  neutral action (dropdown trigger)
+   .btn-ghost      low-emphasis (Back, Clear)
+   .btn-danger     destructive, kept quiet until hovered (Remove)          */
+button,
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    box-sizing: border-box;
+    height: 36px;
+    padding: 0 0.95rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
+    vertical-align: middle;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+button:focus-visible,
+.btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.btn-primary {
+    background-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.btn-primary:hover {
+    background-color: var(--accent-hover);
+}
+
+.btn-secondary {
+    background-color: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--text);
     font-weight: 500;
 }
 
-button:hover {
-    background-color: #2980b9;
+.btn-secondary:hover {
+    background-color: var(--surface-2);
 }
 
-/* New: Red Remove Button */
+.btn-ghost {
+    background-color: transparent;
+    color: var(--text-2);
+    font-weight: 500;
+}
+
+.btn-ghost:hover {
+    background-color: var(--surface-2);
+    color: var(--text);
+}
+
 .btn-danger {
-    background-color: #e74c3c;
+    background-color: transparent;
+    border-color: var(--border-strong);
+    color: var(--danger);
+    font-weight: 500;
 }
 
 .btn-danger:hover {
-    background-color: #c0392b;
+    background-color: var(--danger-soft);
+    border-color: var(--danger);
 }
 
-/* New: Layout containers for spacing */
-.action-row {
+.btn-sm {
+    height: 30px;
+    padding: 0 0.7rem;
+    font-size: 0.82rem;
+}
+
+.btn-lg {
+    height: 44px;
+    font-size: 1rem;
+}
+
+/* ---------- Filters ---------- */
+.filter-bar {
     display: flex;
-    gap: 0.5rem; /* Fixes the buttons being too close */
+    flex-wrap: wrap;
     align-items: center;
-    margin-top: 0.75rem;
-    flex-wrap: wrap; 
+    gap: 0.6rem;
+    margin-bottom: 1rem;
 }
 
-.input-group {
+/* All / Movies / Series as one joined control */
+.segmented {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+}
+
+.segmented button {
+    height: 30px;
+    padding: 0 0.9rem;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-2);
+    font-weight: 500;
+}
+
+.segmented button:hover {
+    color: var(--text);
+}
+
+.segmented button.active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: var(--shadow);
+}
+
+/* Genre multi-select dropdown */
+.dropdown {
+    position: relative;
+}
+
+.dropdown > summary {
+    list-style: none;
+    min-width: 10rem;
+    justify-content: space-between;
+    height: 38px;
+}
+
+.dropdown > summary::-webkit-details-marker {
+    display: none;
+}
+
+.dropdown-caret {
+    color: var(--text-3);
+    font-size: 0.8rem;
+    transition: transform 0.15s;
+}
+
+.dropdown[open] .dropdown-caret {
+    transform: rotate(180deg);
+}
+
+.dropdown.has-selection > summary {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.dropdown-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 20;
+    min-width: 230px;
+    max-width: calc(100vw - 2rem);
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 0.35rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+}
+
+.dropdown-option {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-}
-
-.input-group label {
+    gap: 0.6rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: 6px;
     font-size: 0.9rem;
-    font-weight: bold;
-    color: #555;
+    cursor: pointer;
+    user-select: none;
 }
 
+.dropdown-option:hover {
+    background: var(--surface-2);
+}
+
+.dropdown-footer {
+    display: flex;
+    justify-content: flex-end;
+    border-top: 1px solid var(--border);
+    margin-top: 0.3rem;
+    padding-top: 0.35rem;
+}
+
+.filter-empty {
+    color: var(--text-2);
+}
+
+/* ---------- Search ---------- */
+.search-form {
+    display: flex;
+    gap: 0.5rem;
+    max-width: 640px;
+}
+
+.search-input {
+    flex: 1;
+    min-width: 0;
+    height: 40px !important;
+}
+
+.search-form .btn {
+    height: 40px;
+}
+
+/* ---------- Discover ---------- */
+.section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    margin-top: 2rem;
+}
+
+.section-heading h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.section-sub {
+    color: var(--text-2);
+    font-size: 0.9rem;
+}
+
+.section-heading + .grid-container {
+    margin-top: 1rem;
+}
+
+.load-more {
+    display: flex;
+    justify-content: center;
+    margin: 0 0 2.5rem;
+}
+
+.load-more .btn {
+    min-width: 12rem;
+}
+
+.tmdb-score {
+    color: var(--rating);
+    font-weight: 600;
+}
+
+.in-list-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    box-sizing: border-box;
+    padding: 0.3rem 0.7rem;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent) !important;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.in-list-badge:hover {
+    text-decoration: underline;
+}
+
+/* Cards for titles already in the user's list */
+.card.in-list {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.card.in-list .poster-link img {
+    opacity: 0.8;
+}
+
+.card.in-list .poster-link {
+    position: relative;
+}
+
+.card.in-list .poster-link::after {
+    content: "✓";
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.card.just-added {
+    animation: added-pulse 0.5s ease-out;
+}
+
+@keyframes added-pulse {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.03); }
+    100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card.just-added { animation: none; }
+}
+
+/* ---------- Card grid ---------- */
 .grid-container {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* As many ~210px columns as fit: 5 on a laptop, 2 on a phone */
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
     gap: 1.5rem;
     margin-top: 1.5rem;
     margin-bottom: 2rem;
 }
 
-/* responsive for smaller screens */
-@media (max-width: 1024px) {
+@media (max-width: 500px) {
     .grid-container {
         grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
     }
 }
 
-@media (max-width: 650px) {
-    .grid-container {
-        grid-template-columns: 1fr;
-    }
+.card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
 }
 
-/* Tables for Watchlist and Dashboard */
+.card .info,
+.card .action-row {
+    padding: 0 0.75rem;
+}
+
+.card .info {
+    padding-top: 0.6rem;
+}
+
+.card .meta {
+    font-size: 0.85rem;
+    color: var(--text-2);
+    margin-top: 0.2rem;
+}
+
+.action-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.card .action-row {
+    margin-top: auto; /* pin controls to the bottom so cards line up */
+    padding-top: 0.6rem;
+    padding-bottom: 0.75rem;
+}
+
+.card select,
+.card input[type="number"],
+.card .btn {
+    height: 32px;
+    font-size: 0.85rem;
+}
+
+.card select {
+    max-width: 100%;
+    padding: 0 0.4rem;
+}
+
+.card .btn {
+    padding: 0 0.75rem;
+}
+
+form.inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--text-2);
+}
+
+.num-sm {
+    width: 3.2rem;
+}
+
+.progress-fields,
+.rating-field,
+.fav-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+}
+
+.poster-link {
+    display: block;
+}
+
+.card img,
+.poster-placeholder {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    transition: opacity 0.15s;
+}
+
+.poster-link:hover img {
+    opacity: 0.85;
+}
+
+.poster-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    box-sizing: border-box;
+    text-align: center;
+    background: var(--surface-2);
+    color: var(--text-2);
+}
+
+.title-link {
+    color: var(--text) !important;
+    text-decoration: none;
+}
+
+.title-link:hover {
+    color: var(--accent) !important;
+}
+
+/* ---------- Details page ---------- */
+.back-link {
+    margin-bottom: 1.25rem;
+    padding-left: 0.6rem;
+}
+
+.details {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.details-poster {
+    width: 300px;
+    max-width: 100%;
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+    flex-shrink: 0;
+}
+
+.details-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.details-body h1 {
+    margin-top: 0;
+}
+
+.details-year {
+    font-weight: 400;
+    color: var(--text-3);
+}
+
+.details-tagline {
+    font-style: italic;
+    color: var(--text-2);
+    margin-top: -0.5rem;
+}
+
+.details-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    color: var(--text-2);
+    margin-bottom: 1rem;
+}
+
+.details-rating {
+    font-weight: 600;
+    color: var(--rating);
+}
+
+.details-rating small {
+    font-weight: 400;
+    color: var(--text-3);
+}
+
+.genre-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.genre-tag {
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.85rem;
+}
+
+.details-mine {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    padding: 0.9rem 1rem 1rem;
+    border-radius: 10px;
+    margin-top: 1.5rem;
+}
+
+.details-mine h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+.details-mine form.inline {
+    gap: 0.5rem;
+    margin-bottom: 0.6rem;
+    font-size: 0.9rem;
+}
+
+.cast-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.cast-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 0.85rem;
+    padding-bottom: 0.5rem;
+}
+
+.cast-card img,
+.cast-placeholder {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    display: block;
+    margin-bottom: 0.4rem;
+}
+
+.cast-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-2);
+    color: var(--text-3);
+    font-size: 2rem;
+}
+
+.cast-card strong,
+.cast-card span {
+    display: block;
+    padding: 0 0.5rem;
+}
+
+.cast-card span {
+    color: var(--text-2);
+}
+
+/* ---------- Dashboard charts ---------- */
+.chart-grid {
+    display: grid;
+    /* two charts side by side on desktop, stacked on narrow screens */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 1rem 1.25rem 1.25rem;
+    min-width: 0;
+}
+
+.chart-card h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+.chart-wide {
+    grid-column: 1 / -1;
+}
+
+.chart-empty {
+    color: var(--text-2);
+}
+
+.chart-legend {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.85rem;
+    color: var(--text);
+    margin-bottom: 0.6rem;
+}
+
+.chart-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+
+.s-movie  { background: var(--series-movie); }
+.s-series { background: var(--series-series); }
+.s-rating { background: var(--series-movie); }
+
+.hbar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.hbar-row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 34%) 1fr;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+}
+
+.hbar-label {
+    color: var(--text);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hbar-track {
+    display: flex;
+    align-items: center;
+    gap: 2px;                 /* surface gap between stacked segments */
+    height: 16px;
+    padding-right: 2.2rem;    /* room for the value label */
+    position: relative;
+}
+
+.hbar-seg {
+    height: 100%;
+    position: relative;
+    min-width: 3px;
+}
+
+.hbar-seg:last-of-type {
+    border-radius: 0 4px 4px 0;
+}
+
+.hbar-value {
+    font-size: 0.8rem;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    margin-left: 0.35rem;
+}
+
+.hbar-axis {
+    display: flex;
+    justify-content: space-between;
+    margin-left: calc(34% + 0.6rem);
+    margin-right: 2.2rem;
+    font-size: 0.75rem;
+    color: var(--text-2);
+    border-top: 1px solid var(--border);
+    padding-top: 0.2rem;
+}
+
+.col-chart-scroll {
+    overflow-x: auto;
+    padding-bottom: 2.2rem;   /* room for month labels under the baseline */
+}
+
+.col-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.6rem;
+    height: 200px;
+    padding-top: 1.2rem;
+    border-bottom: 1px solid var(--border);
+    min-width: min-content;
+}
+
+.col {
+    flex: 1 0 2.5rem;
+    max-width: 4.5rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    position: relative;
+}
+
+.col-bar {
+    width: 60%;
+    min-height: 3px;
+    background: var(--series-movie);
+    border-radius: 4px 4px 0 0;
+    position: relative;
+}
+
+.col-value {
+    font-size: 0.8rem;
+    color: var(--text);
+    margin-bottom: 0.2rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.col-label {
+    position: absolute;
+    top: 100%;
+    margin-top: 0.3rem;
+    font-size: 0.75rem;
+    color: var(--text-2);
+    text-align: center;
+    line-height: 1.15;
+}
+
+/* Hover tooltips on bars */
+[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    font-size: 0.75rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 4px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 5;
+}
+
+[data-tip]:hover {
+    filter: brightness(1.1);
+}
+
+.chart-table {
+    margin: 0.5rem 0 1.5rem;
+}
+
+.chart-table summary {
+    cursor: pointer;
+    color: var(--accent);
+}
+
+/* ---------- Tables ---------- */
 table {
     width: 100%;
     border-collapse: collapse;
     margin-top: 1.5rem;
-    background: white;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    background: var(--surface);
+    box-shadow: var(--shadow);
 }
 
 th, td {
     padding: 1rem;
     text-align: left;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid var(--border);
 }
 
 th {
-    background-color: #f1f2f6;
+    background-color: var(--surface-2);
     font-weight: 600;
 }
 
-/* Images */
 img.poster {
     max-width: 80px;
     border-radius: 4px;
+}
+
+/* ---------- Login ---------- */
+.login-page {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 1rem;
+    box-sizing: border-box;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 360px;
+    padding: 2.25rem 2rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+    text-align: center;
+}
+
+.login-card h2 {
+    margin: 0 0 1.5rem;
+    font-size: 1.5rem;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.login-form input {
+    height: 44px;
+}
+
+.login-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+    padding: 0.7rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+
+.login-toggle {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+}
+
+.login-toggle .theme-toggle {
+    color: var(--text);
+    border-color: var(--border-strong);
+}
+
+.login-toggle .theme-toggle:hover {
+    background: var(--surface-2);
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 650px) {
+    header {
+        padding: 0.75rem 1rem;
+    }
+
+    nav {
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+    }
+
+    /* Title + toggle on the first row, links on the second */
+    .nav-actions {
+        margin-left: auto;
+    }
+
+    nav ul {
+        order: 3;
+        width: 100%;
+        margin: 0;
+    }
+
+    nav h1 {
+        font-size: 1.25rem;
+    }
+
+    nav ul {
+        gap: 1rem;
+        flex-wrap: wrap;
+        font-size: 0.95rem;
+    }
+
+    main {
+        margin: 1rem auto;
+        padding: 0 1rem;
+    }
+
+    main h1 {
+        font-size: 1.5rem;
+        margin: 0.5rem 0 1rem;
+    }
+
+    .card .info,
+    .card .action-row {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    .card form.inline {
+        gap: 0.3rem;
+    }
+
+    .card .status-select {
+        width: 100%;
+    }
+
+    .details {
+        flex-direction: column;
+    }
+
+    .details-poster {
+        width: 200px;
+    }
+
+    .chart-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-card {
+        padding: 0.9rem;
+    }
+
+    .hbar-row {
+        grid-template-columns: minmax(5rem, 38%) 1fr;
+    }
+
+    .hbar-axis {
+        margin-left: calc(38% + 0.6rem);
+    }
+
+    table {
+        display: block;
+        overflow-x: auto;
+    }
+
+    th, td {
+        padding: 0.6rem;
+    }
+}
+
+.card.in-list .in-list-badge {
+    background: var(--accent);
+    color: var(--accent-text) !important;
 }
